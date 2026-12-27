@@ -2,7 +2,7 @@ MEDISTOCK PHARMACY MANAGEMENT SYSTEM
 ====================================
 
 Technology
-- PHP 8+
+- PHP 8+..
 - MySQL / MariaDB
 - HTML5, CSS3, JavaScript
 - PDO database access
