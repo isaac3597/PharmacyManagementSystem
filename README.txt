@@ -1,0 +1,51 @@
+MEDISTOCK PHARMACY MANAGEMENT SYSTEM
+====================================
+
+Technology
+- PHP 8+
+- MySQL / MariaDB
+- HTML5, CSS3, JavaScript
+- PDO database access
+
+INSTALLATION ON XAMPP (WINDOWS)
+1. Install/start XAMPP.
+2. Copy the extracted PharmacyManagementSystem folder into:
+   C:\xampp\htdocs\PharmacyManagementSystem
+3. Start Apache and MySQL in the XAMPP Control Panel.
+4. Open app/config.php and update database username/password if yours differ.
+   Default XAMPP settings: host 127.0.0.1, database pharmacy_management,
+   username root, blank password.
+5. Visit:
+   http://localhost/PharmacyManagementSystem/public/
+6. The application creates the database tables and sample data on first run.
+
+DEMO ACCOUNTS
+Administrator: admin@medistock.test / Admin@123
+Pharmacist: pharmacist@medistock.test / Demo@123
+
+FEATURES
+- Dashboard with daily/monthly sales, gross profit estimate, stock value/alerts.
+- Medicine catalogue, categories, suppliers, SKU, prices, quantity, expiry.
+- Stock restocking with supplier, received quantity, unit cost, expiry date, automatic stock update and purchase history.
+- Point of sale with multi-item cart, discount, payment method and stock deduction.
+- Prevents sale of expired medicines and overselling stock.
+- Customer register.
+- Expense tracking.
+- Date-filtered sales and profit reports; print-friendly output.
+- Printable sales receipts.
+- Audit log foundation.
+- Responsive dark interface with light mode toggle and chart.
+
+IMPORTANT LIMITATIONS
+This is a development/demo project, not a production pharmacy dispensing or accounting
+platform. Live MySQL/browser testing is required after installation. It does not yet
+integrate M-Pesa, eTIMS, insurer APIs, barcode hardware, prescription verification,
+controlled-drug registers, batch-level stock costing, formal purchase-order approvals, or
+role-level permissions on every action. Validate medicine handling and all legal,
+professional and privacy requirements before operational use. Never rely on demo data
+for real dispensing decisions. Change demo passwords and secure the installation.
+
+DATABASE
+Database: pharmacy_management
+Tables are created automatically by app/config.php and init_db().
+A reference schema.sql is in database/.

@@ -1,0 +1,2 @@
+-- MediStock Pharmacy database schema is created automatically by app/config.php.
+-- This file is provided for reference. Database: pharmacy_management.
