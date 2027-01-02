@@ -2,7 +2,7 @@ MEDISTOCK PHARMACY MANAGEMENT SYSTEM
 ====================================
 
 Technology
-- PHP 8+..
+- PHP 8+
 - MySQL / MariaDB
 - HTML5, CSS3, JavaScript
 - PDO database access
@@ -32,8 +32,11 @@ FEATURES
 - Customer register.
 - Expense tracking.
 - Date-filtered sales and profit reports; print-friendly output.
+- Expiry tracking dashboard for expired stock and products expiring within 90 days.
+- Stronger checkout validation, duplicate-line stock aggregation and safer login session handling.
 - Printable sales receipts.
 - Audit log foundation.
+- Responsive dark interface with light mode toggle and chart.
 
 IMPORTANT LIMITATIONS
 This is a development/demo project, not a production pharmacy dispensing or accounting
@@ -42,7 +45,7 @@ integrate M-Pesa, eTIMS, insurer APIs, barcode hardware, prescription verificati
 controlled-drug registers, batch-level stock costing, formal purchase-order approvals, or
 role-level permissions on every action. Validate medicine handling and all legal,
 professional and privacy requirements before operational use. Never rely on demo data
-for real dispensing decisions. Change demo passwords and secure the installation.
+for real dispensing decisions. Change demo passwords and secure the installation. The login form no longer pre-fills demo credentials; use admin@medistock.test / Admin@123 and pharmacist@medistock.test / Demo@123 only on a fresh demo database, then change these passwords before use.
 
 DATABASE
 Database: pharmacy_management
