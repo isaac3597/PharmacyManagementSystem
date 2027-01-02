@@ -2,7 +2,7 @@ MEDISTOCK PHARMACY MANAGEMENT SYSTEM
 ====================================
 
 Technology
-- PHP 8+
+- PHP 8+..
 - MySQL / MariaDB
 - HTML5, CSS3, JavaScript
 - PDO database access
@@ -34,7 +34,6 @@ FEATURES
 - Date-filtered sales and profit reports; print-friendly output.
 - Printable sales receipts.
 - Audit log foundation.
-- Responsive dark interface with light mode toggle and chart.
 
 IMPORTANT LIMITATIONS
 This is a development/demo project, not a production pharmacy dispensing or accounting
