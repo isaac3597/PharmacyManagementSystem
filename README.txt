@@ -57,3 +57,17 @@ UPDATE NOTES
 - After 5 wrong passwords an account locks for 15 minutes.
 - Database columns are added automatically on first load. Back up your database before upgrading.
 - One expiry date is kept per medicine (the earliest). Full batch tracking is not yet included.
+
+VERSION 3
+- Batches: earliest expiry sells first. Existing stock becomes one batch called OPENING. Correct batches under Medicines > Edit.
+- Void/refund: request on the receipt; an Admin approves. Whole sale only. Refund the money by hand.
+- Backups: one per day on first use, in /backups (last 30 kept). Copy them off this computer. For a schedule, run: C:\xampp\php\php.exe backup.php
+- Barcode: put the barcode in the SKU field; use a USB scanner in the Scan box.
+- Prescriptions: tick "Prescription only" on each such medicine (none are ticked by default).
+- M-Pesa: fill app/integrations.php (needs PHP curl). Untested against Safaricom.
+- eTIMS: NOT included.
+
+VERSION 5
+- Cash-up (Cash only), Customer Credit (set a limit per customer first; default 0), Stock Take, Reorder List, Slow Stock.
+- Partial returns: Admin only, on the receipt. Refunds come from the original cashier's drawer in cash-up.
+- A return changes the original sale's figures; a credit sale counts as revenue on the day of sale.

@@ -25,8 +25,8 @@ function audit(PDO $pdo,string $action,string $detail=''): void {
   if(!empty($_SESSION['user']['id'])) { $s=$pdo->prepare("INSERT INTO audit_logs(user_id,action,details) VALUES(?,?,?)"); $s->execute([$_SESSION['user']['id'],$action,$detail]); }
 }
 function can(string $page): bool {
-  $cashier=['dashboard','sales','save_sale','receipt','customers','save_customer','account','login','logout'];
-  $pharm=['medicines','save_medicine','purchases','save_restock','suppliers','save_supplier','expiry','remove_expired'];
+  $cashier=['dashboard','sales','save_sale','receipt','customers','save_customer','stk','void','cashup','credit','account','login','logout'];
+  $pharm=['medicines','save_medicine','purchases','save_restock','suppliers','save_supplier','expiry','remove_expired','save_batch','rx','stocktake','reorder','slow'];
   return role()==='Admin' || in_array($page,$cashier,true) || (role()==='Pharmacist' && in_array($page,$pharm,true));
 }
 function add_column(PDO $pdo,string $t,string $c,string $def): void {
