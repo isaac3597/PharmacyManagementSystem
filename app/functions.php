@@ -24,6 +24,14 @@ function verify_csrf(): void { if($_SERVER['REQUEST_METHOD']==='POST' && !hash_e
 function audit(PDO $pdo,string $action,string $detail=''): void {
   if(!empty($_SESSION['user']['id'])) { $s=$pdo->prepare("INSERT INTO audit_logs(user_id,action,details) VALUES(?,?,?)"); $s->execute([$_SESSION['user']['id'],$action,$detail]); }
 }
+function can(string $page): bool {
+  $cashier=['dashboard','sales','save_sale','receipt','customers','save_customer','account','login','logout'];
+  $pharm=['medicines','save_medicine','purchases','save_restock','suppliers','save_supplier','expiry','remove_expired'];
+  return role()==='Admin' || in_array($page,$cashier,true) || (role()==='Pharmacist' && in_array($page,$pharm,true));
+}
+function add_column(PDO $pdo,string $t,string $c,string $def): void {
+  if(!$pdo->query("SHOW COLUMNS FROM `$t` LIKE '$c'")->fetch()) $pdo->exec("ALTER TABLE `$t` ADD `$c` $def");
+}
 function init_db(PDO $pdo): void {
 $pdo->exec("CREATE TABLE IF NOT EXISTS users(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(120) NOT NULL,email VARCHAR(160) UNIQUE NOT NULL,password VARCHAR(255) NOT NULL,role ENUM('Admin','Pharmacist','Cashier') NOT NULL DEFAULT 'Pharmacist',created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB");
 $pdo->exec("CREATE TABLE IF NOT EXISTS categories(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(100) UNIQUE NOT NULL) ENGINE=InnoDB");
@@ -36,12 +44,18 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS expenses(id INT AUTO_INCREMENT PRIMARY KE
 $pdo->exec("CREATE TABLE IF NOT EXISTS purchases(id INT AUTO_INCREMENT PRIMARY KEY,reference_no VARCHAR(60) NOT NULL,supplier_id INT NULL,medicine_id INT NOT NULL,quantity INT NOT NULL,buy_price DECIMAL(12,2) NOT NULL,total DECIMAL(12,2) NOT NULL,expiry_date DATE NULL,purchased_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(supplier_id) REFERENCES suppliers(id) ON DELETE SET NULL,FOREIGN KEY(medicine_id) REFERENCES medicines(id)) ENGINE=InnoDB");
 $pdo->exec("CREATE TABLE IF NOT EXISTS audit_logs(id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NULL,action VARCHAR(100),details TEXT,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL) ENGINE=InnoDB");
 $pdo->exec("CREATE TABLE IF NOT EXISTS expired_stock_removals(id INT AUTO_INCREMENT PRIMARY KEY,medicine_id INT NOT NULL,medicine_name VARCHAR(180) NOT NULL,sku VARCHAR(60) NOT NULL,quantity_removed INT NOT NULL,buy_price DECIMAL(12,2) NOT NULL,expiry_date DATE NOT NULL,reason VARCHAR(255) NOT NULL DEFAULT 'Expired stock write-off',removed_by INT NULL,removed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(medicine_id) REFERENCES medicines(id),FOREIGN KEY(removed_by) REFERENCES users(id) ON DELETE SET NULL) ENGINE=InnoDB");
+add_column($pdo,'users','active','TINYINT NOT NULL DEFAULT 1');
+add_column($pdo,'users','failed_attempts','INT NOT NULL DEFAULT 0');
+add_column($pdo,'users','locked_until','DATETIME NULL');
+add_column($pdo,'sales','payment_ref','VARCHAR(20) NULL');
+$pdo->exec("CREATE TABLE IF NOT EXISTS settings(name VARCHAR(40) PRIMARY KEY,value VARCHAR(100)) ENGINE=InnoDB");
+if($pdo->query("SELECT 1 FROM settings WHERE name='seeded'")->fetch()) return;
 if((int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn()===0){
  $s=$pdo->prepare("INSERT INTO users(name,email,password,role) VALUES(?,?,?,?)");
  $s->execute(['System Administrator','admin@medistock.test',password_hash('Admin@123',PASSWORD_DEFAULT),'Admin']);
- $s->execute(['Demo Pharmacist','pharmacist@medistock.test',password_hash('Demo@123',PASSWORD_DEFAULT),'Pharmacist']);
- $pdo->exec("INSERT IGNORE INTO categories(name) VALUES ('Pain Relief'),('Antibiotics'),('Vitamins'),('First Aid'),('Chronic Care')");
- $pdo->exec("INSERT INTO suppliers(name,phone,email) VALUES ('Kenya Medical Supplies Demo','0712345678','orders@example.test'),('Afya Wholesale Demo','0722334455','sales@example.test')");
+ $s->execute(['Pharmacist','pharmacist@medistock.test',password_hash('Demo@123',PASSWORD_DEFAULT),'Pharmacist']);
+$pdo->exec("INSERT IGNORE INTO categories(name) VALUES ('Pain Relief'),('Antibiotics'),('Vitamins'),('First Aid'),('Chronic Care')");
+ $pdo->exec("INSERT INTO suppliers(name,phone,email) VALUES ('Kenya Medical Supplies','0712345678','orders@example.test'),('Afya Wholesale','0722334455','sales@example.test')");
  $pdo->exec("INSERT INTO medicines(sku,name,category_id,supplier_id,unit,buy_price,sell_price,quantity,reorder_level,expiry_date) VALUES
  ('MED-001','Paracetamol 500mg',1,1,'Strip',18,30,120,20,'2027-10-31'),
  ('MED-002','Amoxicillin 500mg',2,1,'Capsule',65,95,55,15,'2027-06-30'),
@@ -51,21 +65,26 @@ if((int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn()===0){
 }
 // Add a larger, clearly marked demonstration catalogue on first and subsequent launches.
 // INSERT IGNORE makes this safe to run repeatedly without duplicating stock or customers.
+// Clean up display names from earlier seed versions without changing stock or customer history.
+$pdo->exec("UPDATE suppliers SET name=TRIM(REPLACE(REPLACE(name,'Demo Supplier - ',''),' Demo','')) WHERE name LIKE '%Demo%'");
+$pdo->exec("UPDATE customers SET name=TRIM(REPLACE(name,' Demo Customer','')) WHERE name LIKE '%Demo Customer%'");
+$pdo->exec("UPDATE users SET name='Pharmacist' WHERE email='pharmacist@medistock.test' AND name='Demo Pharmacist'");
 $pdo->exec("INSERT IGNORE INTO categories(name) VALUES ('Pain Relief'),('Antibiotics'),('Vitamins'),('First Aid'),('Chronic Care'),('Allergy & Cold'),('Digestive Health'),('Skin Care'),('Medical Supplies'),('Eye & Ear Care')");
 $pdo->exec("INSERT IGNORE INTO suppliers(name,phone,email,address) VALUES
- ('Demo Supplier - Afya Distributors','0700000101','afya.demo@example.test','Eldoret, Kenya'),
- ('Demo Supplier - MedSource Kenya','0700000102','medsource.demo@example.test','Nairobi, Kenya'),
- ('Demo Supplier - CarePlus Wholesale','0700000103','careplus.demo@example.test','Nakuru, Kenya')");
+ ('Afya Distributors','0700000101','afya.demo@example.test','Eldoret, Kenya'),
+ ('MedSource Kenya','0700000102','medsource.demo@example.test','Nairobi, Kenya'),
+ ('CarePlus Wholesale','0700000103','careplus.demo@example.test','Nakuru, Kenya')");
 $demoMedicines = [
  ['MED-006','Ibuprofen 200mg','Pain Relief','Tablet',22,40,75,15,'2027-11-30'],['MED-007','Diclofenac 50mg','Pain Relief','Tablet',35,60,60,12,'2027-09-30'],['MED-008','ORS Sachets','Digestive Health','Sachet',12,25,100,20,'2028-01-31'],['MED-009','Cetirizine 10mg','Allergy & Cold','Tablet',20,35,80,15,'2027-08-31'],['MED-010','Loratadine 10mg','Allergy & Cold','Tablet',25,45,50,10,'2027-12-31'],['MED-011','Cough Syrup 100ml','Allergy & Cold','Bottle',95,150,35,8,'2027-07-31'],['MED-012','Zinc Tablets 20mg','Vitamins','Pack',80,130,40,10,'2028-03-31'],['MED-013','Multivitamin Tablets','Vitamins','Bottle',210,300,28,8,'2028-04-30'],['MED-014','Vitamin B Complex','Vitamins','Bottle',140,220,30,8,'2028-02-28'],['MED-015','Omeprazole 20mg','Digestive Health','Capsule',45,75,65,12,'2027-10-31'],['MED-016','Antacid Suspension 200ml','Digestive Health','Bottle',110,170,25,6,'2027-06-30'],['MED-017','Loperamide 2mg','Digestive Health','Capsule',18,35,45,10,'2027-09-30'],['MED-018','Hydrocortisone Cream 1%','Skin Care','Tube',85,140,22,6,'2027-12-31'],['MED-019','Clotrimazole Cream 1%','Skin Care','Tube',70,120,30,8,'2027-11-30'],['MED-020','Calamine Lotion 100ml','Skin Care','Bottle',90,145,18,5,'2028-01-31'],['MED-021','Povidone Iodine 100ml','First Aid','Bottle',100,160,24,6,'2027-08-31'],['MED-022','Cotton Wool 100g','Medical Supplies','Pack',55,90,50,10,'2029-01-31'],['MED-023','Gauze Swabs','Medical Supplies','Pack',45,80,70,15,'2029-01-31'],['MED-024','Adhesive Bandages','First Aid','Pack',35,60,90,20,'2029-01-31'],['MED-025','Digital Thermometer','Medical Supplies','Piece',250,380,15,4,NULL],['MED-026','Surgical Face Masks','Medical Supplies','Box',180,280,20,5,'2029-01-31'],['MED-027','Eye Lubricant Drops','Eye & Ear Care','Bottle',160,240,16,4,'2027-07-31'],['MED-028','Ear Drops','Eye & Ear Care','Bottle',130,200,14,4,'2027-09-30'],['MED-029','Salbutamol Inhaler','Chronic Care','Piece',320,450,12,3,'2027-10-31'],['MED-030','Losartan 50mg','Chronic Care','Tablet',90,140,38,8,'2027-12-31']
 ];
 $catStmt=$pdo->prepare('SELECT id FROM categories WHERE name=?');
 $supStmt=$pdo->prepare('SELECT id FROM suppliers WHERE name=?');
 $insMed=$pdo->prepare('INSERT IGNORE INTO medicines(sku,name,category_id,supplier_id,unit,buy_price,sell_price,quantity,reorder_level,expiry_date) VALUES(?,?,?,?,?,?,?,?,?,?)');
-foreach($demoMedicines as $i=>$m){$catStmt->execute([$m[2]]);$catId=(int)$catStmt->fetchColumn();$supName=['Demo Supplier - Afya Distributors','Demo Supplier - MedSource Kenya','Demo Supplier - CarePlus Wholesale'][$i%3];$supStmt->execute([$supName]);$supId=(int)$supStmt->fetchColumn();$insMed->execute([$m[0],$m[1],$catId,$supId,$m[3],$m[4],$m[5],$m[6],$m[7],$m[8]]);}
+foreach($demoMedicines as $i=>$m){$catStmt->execute([$m[2]]);$catId=(int)$catStmt->fetchColumn();$supName=['Afya Distributors','MedSource Kenya','CarePlus Wholesale'][$i%3];$supStmt->execute([$supName]);$supId=(int)$supStmt->fetchColumn();$insMed->execute([$m[0],$m[1],$catId,$supId,$m[3],$m[4],$m[5],$m[6],$m[7],$m[8]]);}
 $demoCustomers = [
- ['Amina Demo Customer','0701000001','amina.demo@example.test'],['Brian Demo Customer','0701000002','brian.demo@example.test'],['Carol Demo Customer','0701000003','carol.demo@example.test'],['David Demo Customer','0701000004','david.demo@example.test'],['Esther Demo Customer','0701000005','esther.demo@example.test'],['Faith Demo Customer','0701000006','faith.demo@example.test'],['George Demo Customer','0701000007','george.demo@example.test'],['Hannah Demo Customer','0701000008','hannah.demo@example.test'],['Ian Demo Customer','0701000009','ian.demo@example.test'],['Joy Demo Customer','0701000010','joy.demo@example.test'],['Kevin Demo Customer','0701000011','kevin.demo@example.test'],['Lydia Demo Customer','0701000012','lydia.demo@example.test'],['Martin Demo Customer','0701000013','martin.demo@example.test'],['Naomi Demo Customer','0701000014','naomi.demo@example.test'],['Peter Demo Customer','0701000015','peter.demo@example.test']
+ ['Amina','0701000001','amina.demo@example.test'],['Brian','0701000002','brian.demo@example.test'],['Carol','0701000003','carol.demo@example.test'],['David','0701000004','david.demo@example.test'],['Esther','0701000005','esther.demo@example.test'],['Faith','0701000006','faith.demo@example.test'],['George','0701000007','george.demo@example.test'],['Hannah','0701000008','hannah.demo@example.test'],['Ian','0701000009','ian.demo@example.test'],['Joy','0701000010','joy.demo@example.test'],['Kevin','0701000011','kevin.demo@example.test'],['Lydia','0701000012','lydia.demo@example.test'],['Martin','0701000013','martin.demo@example.test'],['Naomi','0701000014','naomi.demo@example.test'],['Peter','0701000015','peter.demo@example.test']
 ];
 $insCustomer=$pdo->prepare('INSERT INTO customers(name,phone,email) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM customers WHERE phone=?)');
 foreach($demoCustomers as $c){$insCustomer->execute([$c[0],$c[1],$c[2],$c[1]]);}
+$pdo->exec("INSERT IGNORE INTO settings VALUES('seeded','1')");
 }

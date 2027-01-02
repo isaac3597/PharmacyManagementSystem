@@ -51,3 +51,9 @@ DATABASE
 Database: pharmacy_management
 Tables are created automatically by app/config.php and init_db().
 A reference schema.sql is in database/.
+
+UPDATE NOTES
+- Roles: Cashier = dashboard, sales, customers. Pharmacist = also medicines, purchases, suppliers, expiry. Admin = everything. Edit can() in app/functions.php to change.
+- After 5 wrong passwords an account locks for 15 minutes.
+- Database columns are added automatically on first load. Back up your database before upgrading.
+- One expiry date is kept per medicine (the earliest). Full batch tracking is not yet included.
